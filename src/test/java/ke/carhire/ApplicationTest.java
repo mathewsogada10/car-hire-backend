@@ -47,6 +47,72 @@ class ApplicationTest {
   @Autowired org.springframework.context.ApplicationContext context;
 
   @Test
+  void spreadsheetResolvesReferencesOutsideSearchAndPageAcrossDatabaseFetches() throws Exception {
+    var vehicle =
+        create(
+            "vehicles",
+            data(
+                "{\"registration\":\"KEX123A\",\"make\":\"Toyota\",\"model\":\"Axio\",\"status\":\"Available\"}"));
+    var hireData =
+        hire(vehicle.id(), "Draft", "2031-12-01T07:00:00Z", "2031-12-02T07:00:00Z")
+            .put("chargeMinor", 250099);
+    var hire = create("hires", hireData);
+    var original = create("payments", payment(hire.id(), 250099, "Payment"));
+    String marker = UUID.randomUUID().toString();
+    List<UUID> ids = new ArrayList<>();
+    for (int i = 0; i < 243; i++) {
+      UUID id = UUID.randomUUID();
+      store.save(
+          id,
+          "payments",
+          payment(hire.id(), 100, "Refund")
+              .put("originalPaymentId", original.id().toString())
+              .put("notes", marker),
+          null,
+          false);
+      ids.add(id);
+    }
+    store.restoreDeletedAt(vehicle.id(), Instant.now());
+    for (int count : List.of(243, 10)) {
+      var request =
+          get("/api/v1/records/payments/export.xlsx")
+              .with(user("owner").roles("OWNER"))
+              .param("q", marker)
+              .param("timeZone", "America/New_York")
+              .param("scope", count == 10 ? "page" : "all");
+      if (count == 10)
+        request.param(
+            "ids", String.join(",", ids.subList(0, 10).stream().map(UUID::toString).toList()));
+      byte[] bytes =
+          mvc.perform(request)
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsByteArray();
+      boolean found = false;
+      try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes))) {
+        for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+          if (!entry.getName().equals("xl/worksheets/sheet1.xml")) continue;
+          found = true;
+          var factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+          factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+          var sheet =
+              factory
+                  .newDocumentBuilder()
+                  .parse(new java.io.ByteArrayInputStream(zip.readAllBytes()));
+          assertEquals(count + 1, sheet.getElementsByTagName("row").getLength());
+          String text = sheet.getDocumentElement().getTextContent();
+          assertTrue(text.contains("KEX123A | 2031-12-01 02:00 - 2031-12-02 02:00 | KES 2,500.99"));
+          assertFalse(text.contains(vehicle.id().toString()));
+          assertFalse(text.contains(hire.id().toString()));
+          assertFalse(text.contains(original.id().toString()));
+        }
+      }
+      assertTrue(found);
+    }
+  }
+
+  @Test
   void attachmentReplayAndExportImportPreserveIdentityAndBytes() throws Exception {
     UUID parent = customer(), id = UUID.randomUUID();
     byte[] content = "%PDF-1.4\nprivate receipt".getBytes(java.nio.charset.StandardCharsets.UTF_8);

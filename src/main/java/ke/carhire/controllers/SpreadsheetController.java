@@ -30,6 +30,7 @@ public class SpreadsheetController {
       @RequestParam(defaultValue = "") String from,
       @RequestParam(defaultValue = "") String to,
       @RequestParam(defaultValue = "all") String scope,
+      @RequestParam(defaultValue = "Africa/Nairobi") String timeZone,
       @RequestParam(required = false) List<UUID> ids)
       throws IOException {
     if (!List.of("page", "all").contains(scope))
@@ -45,7 +46,8 @@ public class SpreadsheetController {
                 vehicleId,
                 from,
                 to,
-                scope.equals("page") ? List.copyOf(ids) : List.of())));
+                scope.equals("page") ? List.copyOf(ids) : List.of()),
+            timeZone));
   }
 
   @GetMapping("/audit/export.xlsx")

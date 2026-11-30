@@ -50,6 +50,16 @@ public class RecordRepository {
         "SELECT * FROM records WHERE kind=? AND deleted_at IS NULL ORDER BY id", this::map, kind);
   }
 
+  public List<Row> findAll(Collection<UUID> ids) {
+    if (ids.isEmpty()) return List.of();
+    return db.query(
+        "SELECT * FROM records WHERE id IN ("
+            + String.join(",", Collections.nCopies(ids.size(), "?"))
+            + ")",
+        this::map,
+        ids.toArray());
+  }
+
   public List<Row> snapshot() {
     return db.query("SELECT * FROM records ORDER BY kind,id", this::map);
   }

@@ -68,6 +68,8 @@ class SpreadsheetControllerTest {
 
   @Test
   void rejectsMissingOrOversizedPageSelectionsAndInvalidTables() throws Exception {
+    mvc.perform(get("/api/v1/records/customers/export.xlsx").param("timeZone", "Not/AZone"))
+        .andExpect(status().isUnprocessableEntity());
     mvc.perform(get("/api/v1/records/customers/export.xlsx").param("scope", "page"))
         .andExpect(status().isUnprocessableEntity());
     mvc.perform(get("/api/v1/records/customers/export.xlsx").param("scope", "invalid"))

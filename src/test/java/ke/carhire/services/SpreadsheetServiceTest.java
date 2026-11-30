@@ -72,9 +72,52 @@ class SpreadsheetServiceTest {
     var filter =
         new RecordRepository.Filter(
             "payments", "KAA", "Received", null, "2026-01-01", "2026-12-31", List.of());
-    when(records.exportFields(filter)).thenReturn(List.of("amountMinor", "notes"));
+    when(records.exportFields(filter))
+        .thenReturn(List.of("amountMinor", "hireId", "notes", "originalPaymentId"));
     var closed = new AtomicBoolean();
     var json = new ObjectMapper();
+    var vehicle =
+        new Row(
+            UUID.randomUUID(),
+            "vehicles",
+            1,
+            json.valueToTree(Map.of("registration", "KAA 123A")),
+            Instant.EPOCH,
+            Instant.EPOCH,
+            null);
+    var hire =
+        new Row(
+            UUID.randomUUID(),
+            "hires",
+            1,
+            json.valueToTree(
+                Map.of(
+                    "vehicleId",
+                    vehicle.id().toString(),
+                    "plannedStart",
+                    "2026-12-01T07:00:11.123Z",
+                    "plannedEnd",
+                    "2026-12-02T07:00:00Z",
+                    "chargeMinor",
+                    250099)),
+            Instant.EPOCH,
+            Instant.EPOCH,
+            null);
+    var original =
+        new Row(
+            UUID.randomUUID(),
+            "payments",
+            1,
+            json.valueToTree(Map.of("date", "2026-12-01")),
+            Instant.EPOCH,
+            Instant.EPOCH,
+            null);
+    var context = Map.of(vehicle.id(), vehicle, hire.id(), hire, original.id(), original);
+    when(records.findAll(anyCollection()))
+        .thenAnswer(
+            call ->
+                ((Collection<UUID>) call.getArgument(0))
+                    .stream().map(context::get).filter(Objects::nonNull).toList());
     when(records.matching(filter))
         .thenReturn(
             IntStream.range(0, 243)
@@ -84,16 +127,35 @@ class SpreadsheetServiceTest {
                             UUID.randomUUID(),
                             "payments",
                             i,
-                            json.valueToTree(Map.of("amountMinor", 250099, "notes", "Row " + i)),
+                            json.valueToTree(
+                                Map.of(
+                                    "amountMinor",
+                                    250099,
+                                    "notes",
+                                    "Row " + i,
+                                    "hireId",
+                                    hire.id().toString(),
+                                    "originalPaymentId",
+                                    original.id().toString())),
                             Instant.EPOCH,
                             Instant.EPOCH,
                             null))
                 .onClose(() -> closed.set(true)));
-    var xml = sheet(service.records(filter));
+    var xml = sheet(service.records(filter, "America/New_York"));
     assertEquals(244, xml.getElementsByTagName("row").getLength());
     assertTrue(xml.getDocumentElement().getTextContent().contains("2500.99"));
     assertTrue(closed.get());
     verify(records).matching(filter);
+    var text = xml.getDocumentElement().getTextContent();
+    assertTrue(
+        text.contains("KAA 123A | 2026-12-01 02:00:11.123 - 2026-12-02 02:00 | KES 2,500.99"));
+    assertTrue(text.contains("2026-12-01 | " + original.id().toString().substring(0, 8)));
+    assertFalse(text.contains(hire.id().toString()));
+    assertFalse(text.contains(vehicle.id().toString()));
+    assertFalse(text.contains(original.id().toString()));
+    verify(records, times(4)).findAll(anyCollection());
+    verify(records, times(2)).findAll(Set.of(hire.id(), original.id()));
+    verify(records, times(2)).findAll(Set.of(vehicle.id()));
   }
 
   @Test
