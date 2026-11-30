@@ -22,7 +22,8 @@ public class AttachmentRepository {
 
   public List<Map<String, Object>> list(UUID parent) {
     return db.queryForList(
-        "SELECT id,parent_id,filename,mime,size,sha256 FROM attachments WHERE parent_id=?", parent);
+        "SELECT id,parent_id,filename,mime,size,sha256,created_at AS \"createdAt\" FROM attachments WHERE parent_id=? ORDER BY created_at DESC,id DESC",
+        parent);
   }
 
   public List<Map<String, Object>> snapshot() {
@@ -52,7 +53,7 @@ public class AttachmentRepository {
 
   public List<Map<String, Object>> changes(long after) {
     return db.queryForList(
-        "SELECT a.id,a.parent_id AS \"parentId\",a.filename,a.mime,a.size,a.sha256,a.revision FROM attachments a JOIN records r ON a.parent_id=r.id WHERE a.revision>? AND r.deleted_at IS NULL ORDER BY a.revision LIMIT 100",
+        "SELECT a.id,a.parent_id AS \"parentId\",a.filename,a.mime,a.size,a.sha256,a.revision,a.created_at AS \"createdAt\" FROM attachments a JOIN records r ON a.parent_id=r.id WHERE a.revision>? AND r.deleted_at IS NULL ORDER BY a.revision LIMIT 100",
         after);
   }
 

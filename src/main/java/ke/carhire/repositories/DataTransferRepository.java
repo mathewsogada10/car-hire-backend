@@ -22,7 +22,7 @@ public class DataTransferRepository {
 
   public List<Map<String, Object>> exports() {
     return db.queryForList(
-        "SELECT id,state,manifest,created_at FROM export_batches ORDER BY created_at DESC LIMIT 100");
+        "SELECT id,state,created_at FROM export_batches ORDER BY created_at DESC,id DESC");
   }
 
   public List<Map<String, Object>> exportEvidence(UUID id) {

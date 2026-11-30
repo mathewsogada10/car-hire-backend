@@ -37,6 +37,10 @@ public class ReportService {
         kind(rows, "hires").stream()
             .filter(
                 r -> vehicleId == null || text(r.data(), "vehicleId").equals(vehicleId.toString()))
+            .sorted(
+                Comparator.comparing(Row::createdAt)
+                    .reversed()
+                    .thenComparing(r -> r.id().toString(), Comparator.reverseOrder()))
             .toList();
     Map<UUID, Long> allocations = new HashMap<>(), damage = new HashMap<>();
     Set<UUID> hireIds = new HashSet<>();

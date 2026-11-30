@@ -62,15 +62,24 @@ public class RecordRepository {
         limit);
   }
 
-  public Map<String, Object> page(
+  public record Filter(
       String kind,
-      int page,
-      int size,
       String query,
       String status,
       UUID vehicleId,
       String from,
-      String to) {
+      String to,
+      List<UUID> ids) {}
+
+  private record Selection(String where, List<Object> args) {}
+
+  private Selection selection(Filter filter) {
+    String kind = filter.kind(),
+        query = filter.query(),
+        status = filter.status(),
+        from = filter.from(),
+        to = filter.to();
+    UUID vehicleId = filter.vehicleId();
     StringBuilder where = new StringBuilder(" WHERE kind=? AND deleted_at IS NULL");
     List<Object> args = new ArrayList<>(List.of(kind));
     if (!query.isBlank()) {
@@ -105,6 +114,57 @@ public class RecordRepository {
       where.append(" AND COALESCE(data->>'date',left(data->>'plannedStart',10))<=?");
       args.add(to);
     }
+    if (!filter.ids().isEmpty()) {
+      where.append(
+          " AND id IN (" + String.join(",", Collections.nCopies(filter.ids().size(), "?")) + ")");
+      args.addAll(filter.ids());
+    }
+    return new Selection(where.toString(), args);
+  }
+
+  public List<String> exportFields(Filter filter) {
+    var selected = selection(filter);
+    return db.queryForList(
+        "SELECT DISTINCT jsonb_object_keys(data) AS field FROM records"
+            + selected.where()
+            + " ORDER BY field",
+        String.class,
+        selected.args().toArray());
+  }
+
+  public long count(Filter filter) {
+    var selected = selection(filter);
+    return db.queryForObject(
+        "SELECT count(*) FROM records" + selected.where(), Long.class, selected.args().toArray());
+  }
+
+  public java.util.stream.Stream<Row> matching(Filter filter) {
+    var selected = selection(filter);
+    return db.queryForStream(
+        connection -> {
+          var statement =
+              connection.prepareStatement(
+                  "SELECT * FROM records" + selected.where() + " ORDER BY created_at DESC,id DESC");
+          statement.setFetchSize(200);
+          for (int i = 0; i < selected.args().size(); i++)
+            statement.setObject(i + 1, selected.args().get(i));
+          return statement;
+        },
+        this::map);
+  }
+
+  public Map<String, Object> page(
+      String kind,
+      int page,
+      int size,
+      String query,
+      String status,
+      UUID vehicleId,
+      String from,
+      String to) {
+    var selected = selection(new Filter(kind, query, status, vehicleId, from, to, List.of()));
+    String where = selected.where();
+    List<Object> args = new ArrayList<>(selected.args());
     String amountField = kind.equals("hires") ? "chargeMinor" : "amountMinor";
     boolean financial = Set.of("hires", "payments", "expenses").contains(kind);
     String sum =
@@ -116,10 +176,7 @@ public class RecordRepository {
     long amountTotalMinor = ((java.math.BigDecimal) totals.get("amount")).longValueExact();
     args.add(size);
     args.add((long) page * size);
-    String order =
-        kind.equals("hires")
-            ? " ORDER BY (data->>'plannedStart')::timestamptz,id"
-            : " ORDER BY updated_at DESC,id";
+    String order = " ORDER BY created_at DESC,id DESC";
     List<Row> items =
         db.query(
             "SELECT * FROM records" + where + order + " LIMIT ? OFFSET ?",

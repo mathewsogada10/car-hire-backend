@@ -205,12 +205,12 @@ class ApplicationTest {
   }
 
   @Test
-  void hirePagesAreChronologicalBeforePaginationAndDefinedStatusFiltersCombineWithDates()
+  void hirePagesUseCreationDescendingBeforePaginationAndStatusFiltersCombineWithDates()
       throws Exception {
     String marker = "hire-filter-" + UUID.randomUUID();
     var rows = new ArrayList<Row>();
     for (String status : List.of("Draft", "Booked", "Active", "Completed", "Cancelled")) {
-      int day = 5 - rows.size();
+      int day = List.of(3, 5, 1, 4, 2).get(rows.size());
       var d =
           hire(
               vehicle(),
@@ -221,8 +221,9 @@ class ApplicationTest {
       rows.add(create("hires", d));
     }
     rows.sort(
-        Comparator.comparing((Row row) -> Instant.parse(row.data().path("plannedStart").asText()))
-            .thenComparing(row -> row.id().toString()));
+        Comparator.comparing(Row::createdAt)
+            .reversed()
+            .thenComparing(row -> row.id().toString(), Comparator.reverseOrder()));
     for (int page = 0; page < 3; page++) {
       var result =
           mvc.perform(

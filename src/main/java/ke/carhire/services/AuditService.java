@@ -17,9 +17,9 @@ public class AuditService {
     this.json = json;
   }
 
-  public List<Map<String, Object>> page(int page) {
+  public Map<String, Object> page(int page) {
     if (page < 0) throw ApiError.invalid("Invalid page");
-    return repository.page(page);
+    return repository.page(page, 10);
   }
 
   public void record(String action, UUID id, Object before, Object after, String reason) {

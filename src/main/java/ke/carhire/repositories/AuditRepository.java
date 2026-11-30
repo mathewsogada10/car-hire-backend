@@ -12,10 +12,33 @@ public class AuditRepository {
     this.db = db;
   }
 
-  public List<Map<String, Object>> page(int page) {
-    return db.queryForList(
-        "SELECT id,actor,action,entity_id,before_hash,after_hash,reason,created_at FROM audit_events ORDER BY created_at DESC LIMIT 100 OFFSET ?",
-        page * 100L);
+  public Map<String, Object> page(int page, int size) {
+    var items =
+        db.queryForList(
+            "SELECT id,actor,action,entity_id,before_hash,after_hash,reason,created_at FROM audit_events ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",
+            size,
+            page * (long) size);
+    return Map.of(
+        "items",
+        items,
+        "total",
+        db.queryForObject("SELECT count(*) FROM audit_events", Long.class),
+        "page",
+        page,
+        "size",
+        size);
+  }
+
+  public java.util.stream.Stream<Map<String, Object>> all() {
+    return db.queryForStream(
+        connection -> {
+          var statement =
+              connection.prepareStatement(
+                  "SELECT id,actor,action,entity_id,before_hash,after_hash,reason,created_at FROM audit_events ORDER BY created_at DESC,id DESC");
+          statement.setFetchSize(200);
+          return statement;
+        },
+        new org.springframework.jdbc.core.ColumnMapRowMapper());
   }
 
   public void append(

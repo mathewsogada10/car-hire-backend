@@ -25,7 +25,7 @@ public class ApiController {
   Map<String, Object> list(
       @PathVariable String kind,
       @RequestParam(defaultValue = "0") int page,
-      @RequestParam(defaultValue = "50") int size,
+      @RequestParam(defaultValue = "10") int size,
       @RequestParam(defaultValue = "") String q,
       @RequestParam(defaultValue = "") String status,
       @RequestParam(required = false) UUID vehicleId,
@@ -57,7 +57,7 @@ public class ApiController {
   }
 
   @GetMapping("/audit")
-  List<Map<String, Object>> audit(@RequestParam(defaultValue = "0") int page) {
+  Map<String, Object> audit(@RequestParam(defaultValue = "0") int page) {
     return audit.page(page);
   }
 
