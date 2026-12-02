@@ -95,14 +95,15 @@ try {
     if (-not (Test-Path -LiteralPath 'settings.env')) {
         Copy-Item -LiteralPath 'settings.env.example' -Destination 'settings.env'
     }
-    $configuredImages = Invoke-Docker @('compose', '--project-name', $ProjectName, '--env-file', 'settings.env', '--file', 'compose.yaml', 'config', '--images')
+    $composeArguments = @('compose', '--project-name', $ProjectName, '--env-file', 'settings.env', '--file', 'compose.yaml')
+    if (Test-Path -LiteralPath 'email-settings.env') { $composeArguments += @('--file', 'compose.email.yaml') }
+    $configuredImages = Invoke-Docker ($composeArguments + @('config', '--images'))
     $expectedImages = @($bundle.images | ForEach-Object { $_.reference })
     if (Compare-Object ($configuredImages | Sort-Object -Unique) ($expectedImages | Sort-Object -Unique)) {
         throw 'Configured image tags do not match this bundle. Restore CARHIRE_IMAGE_TAG from settings.env.example.'
     }
-    Invoke-Docker @('compose', '--project-name', $ProjectName, '--env-file', 'settings.env', '--file', 'compose.yaml',
-        'up', '--detach', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '300')
-    Invoke-Docker @('compose', '--project-name', $ProjectName, '--env-file', 'settings.env', '--file', 'compose.yaml', 'ps')
+    Invoke-Docker ($composeArguments + @('up', '--detach', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '300'))
+    Invoke-Docker ($composeArguments + @('ps'))
     Write-Output 'Car Hire is ready. Default address: http://localhost:8080 (or HTTP_PORT in settings.env).'
 } finally {
     Pop-Location

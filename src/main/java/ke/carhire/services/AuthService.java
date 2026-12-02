@@ -7,28 +7,29 @@ import ke.carhire.exceptions.ApiError;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.stereotype.Service;
 
 @Service
 public class AuthService {
-  private final InMemoryUserDetailsManager users;
+  private final OwnerCredentials users;
   private final BCryptPasswordEncoder encoder;
   private final Map<String, Attempt> attempts = new ConcurrentHashMap<>();
 
   private record Attempt(int failures, Instant blockedUntil) {}
 
-  public AuthService(InMemoryUserDetailsManager users, BCryptPasswordEncoder encoder) {
+  public AuthService(OwnerCredentials users, BCryptPasswordEncoder encoder) {
     this.users = users;
     this.encoder = encoder;
   }
 
-  public Map<String, String> currentUser() {
+  public Map<String, Object> currentUser() {
     return Map.of(
         "username",
         SecurityContextHolder.getContext().getAuthentication().getName(),
         "role",
-        "OWNER");
+        "OWNER",
+        "recoverySetupRequired",
+        !users.recoveryConfigured());
   }
 
   public synchronized void verify(String password) {

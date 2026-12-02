@@ -22,7 +22,7 @@ public class AuthController {
   }
 
   @GetMapping("/me")
-  Map<String, String> me() {
+  Map<String, Object> me() {
     return service.currentUser();
   }
 

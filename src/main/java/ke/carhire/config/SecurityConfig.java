@@ -2,15 +2,17 @@ package ke.carhire.config;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.beans.factory.annotation.Value;
+import ke.carhire.services.OwnerCredentials;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.web.bind.annotation.*;
 
 @Configuration
@@ -21,21 +23,28 @@ public class SecurityConfig {
   }
 
   @Bean
-  InMemoryUserDetailsManager users(
-      @Value("${carhire.owner}") String owner,
-      @Value("${carhire.password}") String password,
-      BCryptPasswordEncoder encoder) {
-    if (password.length() < 12)
-      throw new IllegalStateException("OWNER_PASSWORD must contain at least 12 characters");
-    return new InMemoryUserDetailsManager(
-        User.withUsername(owner).password(encoder.encode(password)).roles("OWNER").build());
+  SessionRegistry sessionRegistry() {
+    return new SessionRegistryImpl();
   }
 
   @Bean
-  SecurityFilterChain chain(HttpSecurity http) throws Exception {
-    return http.authorizeHttpRequests(
+  HttpSessionEventPublisher sessionEvents() {
+    return new HttpSessionEventPublisher();
+  }
+
+  @Bean
+  SecurityFilterChain chain(
+      HttpSecurity http, SessionRegistry sessions, OwnerCredentials credentials) throws Exception {
+    return http.addFilterBefore(new CredentialSessionFilter(credentials), AuthorizationFilter.class)
+        .authorizeHttpRequests(
             a ->
-                a.requestMatchers("/actuator/health", "/api/v1/auth/csrf", "/api/v1/auth/login")
+                a.requestMatchers(
+                        "/actuator/health",
+                        "/api/v1/auth/csrf",
+                        "/api/v1/auth/login",
+                        "/api/v1/auth/password-reset/request",
+                        "/api/v1/auth/password-reset/confirm",
+                        "/api/v1/auth/recovery-email/confirm")
                     .permitAll()
                     .anyRequest()
                     .hasRole("OWNER"))
@@ -44,6 +53,11 @@ public class SecurityConfig {
             org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
                 .class)
         .httpBasic(Customizer.withDefaults())
+        .sessionManagement(
+            s ->
+                s.maximumSessions(-1)
+                    .sessionRegistry(sessions)
+                    .expiredSessionStrategy(e -> e.getResponse().sendError(401)))
         .formLogin(
             f ->
                 f.loginProcessingUrl("/api/v1/auth/login")

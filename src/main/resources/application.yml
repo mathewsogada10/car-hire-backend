@@ -5,6 +5,20 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/carhire}
     username: ${DATABASE_USER:carhire}
     password: ${DATABASE_PASSWORD}
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+      mail.smtp.starttls.required: ${SMTP_STARTTLS:true}
+      mail.smtp.ssl.enable: ${SMTP_SSL:false}
+      mail.smtp.ssl.checkserveridentity: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   servlet:
     multipart:
       max-file-size: 20MB
@@ -24,6 +38,9 @@ server:
         same-site: strict
         secure: ${COOKIE_SECURE:true}
 management:
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -34,4 +51,7 @@ management:
 carhire:
   owner: ${OWNER_USERNAME:owner}
   password: ${OWNER_PASSWORD}
+  recovery:
+    from: ${RECOVERY_EMAIL_FROM:}
+    public-url: ${PUBLIC_APP_URL:}
   storage: ${ATTACHMENT_STORAGE:./storage}

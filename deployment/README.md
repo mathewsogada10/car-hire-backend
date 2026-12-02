@@ -23,6 +23,20 @@ Repeat the same command after restarting the laptop. Existing secrets/settings/d
 
 `settings.env` contains non-secret settings only. To change port, stop the stack, set `HTTP_PORT=8085`, then start again. `OWNER_USERNAME`, `BIND_ADDRESS` and `COOKIE_SECURE` are configurable there. Image tags must continue matching the bundle manifest. Process environment variables override settings; clear an old `HTTP_PORT` override when changing the file. The startup script accepts `-ProjectName another-name` for a separate installation; always use the same project name for subsequent starts/stops or Docker will create different volumes.
 
+## Configure recovery email
+
+The web app keeps a personal, verified recovery inbox on its single owner profile. In **Settings > Owner profile & recovery**, the owner can change that inbox and the outgoing sender address; both changes require the current password. No recovery address is hardcoded or shared across installations. Verify the inbox before relying on **Forgot password?**; emails contain reset links, never passwords.
+
+Configure the outgoing mail service once on the server. Gmail supports SMTP with an app password when the Google account supports app passwords (normally requiring 2-Step Verification). The sender must be that account or an authorized alias. In the deployment folder, run:
+
+```powershell
+powershell -NoProfile -File .\Configure-Email.ps1
+```
+
+The helper prompts for the SMTP username and app password without echoing the password, writes it only to the private `secrets\smtp-password` file, creates non-secret `email-settings.env`, and restarts only the backend with `compose.email.yaml`. The default is Gmail STARTTLS on port 587 and `http://localhost:8080`; emailed loopback links must be opened on this same computer. Use `-PublicAppUrl https://your-app.example` for remote use, `-ProjectName` for a non-default project, and `-AdditionalComposeFile` when retaining a local image override. Other providers can specify `-SmtpHost`, `-SmtpPort` and `-ImplicitTls` (usually port 465). The helper also accepts `-DeploymentDirectory` when run from the source repository against an existing deployment. It does not configure Google accounts or generate app passwords.
+
+Subsequent starts detect `email-settings.env` and include the email override automatically. Retain the additional email settings/secret with the original deployment, but never include them in a distributable ZIP. A sender edited in the app must remain authorized by the configured SMTP account. Changing SMTP credentials requires rerunning the helper. Complete the app's recovery-email verification after SMTP configuration.
+
 ## Stop, logs and retained data
 
 ```powershell

@@ -42,7 +42,7 @@ foreach ($image in $images) {
 }
 
 New-Item -ItemType Directory -Path $OutputDirectory | Out-Null
-$payloads = @('compose.yaml', 'settings.env.example', 'Start-CarHire.ps1', 'Stop-CarHire.ps1', 'README.md')
+$payloads = @('compose.yaml', 'compose.email.yaml', 'Configure-Email.ps1', 'settings.env.example', 'Start-CarHire.ps1', 'Stop-CarHire.ps1', 'README.md')
 foreach ($name in $payloads) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $OutputDirectory $name)
 }

@@ -7,4 +7,5 @@ target/
 storage/
 dist/
 deployment/settings.env
+deployment/email-settings.env
 deployment/secrets/

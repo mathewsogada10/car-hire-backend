@@ -40,7 +40,17 @@ $env:SERVER_ADDRESS = '127.0.0.1'
 
 Defaults: port 8080, database `jdbc:postgresql://localhost:5432/carhire`, database user `carhire`, owner username `owner`, private file root `storage`. Overrides: `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `OWNER_USERNAME`, `OWNER_PASSWORD`, `ATTACHMENT_STORAGE`, `COOKIE_SECURE`. Keep PostgreSQL and attachment storage backed up together. Container data uses the named `carhire-db` volume; do not remove it when updating.
 
-Production requires TLS termination, a same-origin reverse proxy for the web app, secure cookies, private storage permissions and an operator-managed encrypted PostgreSQL/files backup. Do not expose port 8080 directly to the Internet. Owner credential changes require restarting the service and therefore invalidate its in-memory sessions. Stop a running packaged JAR before rebuilding that same file on Windows.
+Production requires TLS termination, a same-origin reverse proxy for the web app, secure cookies, private storage permissions and an operator-managed encrypted PostgreSQL/files backup. Do not expose port 8080 directly to the Internet. The deployment password bootstraps the single owner account. Recovered passwords are BCrypt-hashed in PostgreSQL and survive restarts; an explicitly changed deployment password overrides the stored password on the next restart for administrator recovery. Keep the original deployment secret after an in-app reset. Stop a running packaged JAR before rebuilding that same file on Windows.
+
+## Account recovery
+
+The installation has one owner account, not shared recovery addresses or multi-user registration. On initial sign-in, complete **Settings > Owner profile & recovery**: save an authorized outgoing sender address and verify your personal recovery inbox. Both addresses can be changed there after entering the current password. Email changes take effect only after a single-use 24-hour verification link; the old verified inbox remains active until then. Account settings and credential hashes are not included in portable business exports.
+
+**Forgot password?** emails a random 256-bit link to the owner's verified inbox. Links expire after 15 minutes, are stored only as SHA-256 hashes, and are single-use. Resetting revokes all outstanding reset links and previous authenticated sessions, including concurrent sessions checked against the stored credential version. Existing business data is retained. Update Android's saved backend password after a web password reset. Reset requests do not disclose whether an account exists and are throttled.
+
+SMTP is optional and disabled until configured. Set `SMTP_HOST`, `SMTP_PORT` (587 by default), `SMTP_USERNAME`, `SMTP_PASSWORD` through a secret manager, and `PUBLIC_APP_URL`. STARTTLS and hostname verification default on; port 465 providers can use `SMTP_SSL=true`, `SMTP_STARTTLS=false`. `RECOVERY_EMAIL_FROM` optionally seeds a default sender, but the owner profile setting takes precedence. Recovery recipients are never globally configured. `PUBLIC_APP_URL` must be a fixed HTTPS application URL; HTTP is accepted only for loopback. Missing configuration and delivery failures are reported explicitly. SMTP availability does not take unrelated business operations offline.
+
+For Docker/Gmail setup, use `deployment\Configure-Email.ps1` as documented in the deployment README. Never put a Gmail password or app password in source code or chat.
 
 ## API and contract
 

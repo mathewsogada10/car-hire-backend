@@ -1,0 +1,11 @@
+services:
+  backend:
+    env_file:
+      - ./email-settings.env
+    secrets:
+      - source: smtp_password
+        target: spring.mail.password
+
+secrets:
+  smtp_password:
+    file: ./secrets/smtp-password
